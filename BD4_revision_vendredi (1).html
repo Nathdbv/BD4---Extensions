@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BD4 — Extensions SQL PostgreSQL</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,400&family=IBM+Plex+Mono:wght@400;500;600&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --ink:       #1a1814;
+  --ink-2:     #3d3830;
+  --ink-3:     #6b6358;
+  --paper:     #faf8f4;
+  --paper-2:   #f2ede6;
+  --paper-3:   #e8e1d7;
+  --rule:      #d8d0c4;
+  --rule-light:#ece7de;
+  --arr:       #c0410f;
+  --arr-bg:    #fef3ee;
+  --arr-rule:  #f5c4ae;
+  --hst:       #0e6e72;
+  --hst-bg:    #eef8f8;
+  --hst-rule:  #a8dfe0;
+  --jsn:       #5546a8;
+  --jsn-bg:    #f2f0fb;
+  --jsn-rule:  #c4bdf0;
+  --tip:       #9a6c00;
+  --tip-bg:    #fefaee;
+  --tip-rule:  #f0dfa0;
+  --code-bg:   #201e1a;
+  --code-text: #e8e2d8;
+  --font-body: 'Figtree', sans-serif;
+  --font-head: 'Fraunces', serif;
+  --font-mono: 'IBM Plex Mono', monospace;
+  --radius: 8px;
+  --shadow: 0 1px 3px rgba(0,0,0,.06), 0 4px 16px rgba(0,0,0,.04);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--paper);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.6;min-height:100vh}
+.layout{display:grid;grid-template-columns:220px 1fr;min-height:100vh}
+
+/* SIDEBAR */
+aside{background:var(--ink);position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column;padding:0 0 24px}
+.brand{padding:28px 24px 22px;border-bottom:1px solid rgba(255,255,255,0.08);margin-bottom:8px}
+.brand-sub{font-family:var(--font-mono);font-size:0.67rem;color:rgba(255,255,255,0.35);letter-spacing:0.12em;text-transform:uppercase;margin-bottom:6px}
+.brand h1{font-family:var(--font-head);font-size:1.25rem;font-weight:700;color:#fff;line-height:1.2;letter-spacing:-0.01em}
+.nav-label{font-family:var(--font-mono);font-size:0.63rem;letter-spacing:0.14em;text-transform:uppercase;color:rgba(255,255,255,0.28);padding:12px 24px 4px}
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 24px;cursor:pointer;font-size:0.88rem;font-weight:500;color:rgba(255,255,255,0.55);transition:all 0.15s;border-left:2px solid transparent;user-select:none}
+.nav-item:hover{color:rgba(255,255,255,0.85);background:rgba(255,255,255,0.04)}
+.nav-item.active-arr{color:#f4a07a;border-left-color:#c0410f;background:rgba(192,65,15,0.1)}
+.nav-item.active-hst{color:#7dd6d8;border-left-color:#0e6e72;background:rgba(14,110,114,0.1)}
+.nav-item.active-jsn{color:#b3aaed;border-left-color:#5546a8;background:rgba(85,70,168,0.1)}
+.nav-item.active-tip{color:#f5d47a;border-left-color:#9a6c00;background:rgba(154,108,0,0.1)}
+.nav-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.dot-arr{background:#c0410f}.dot-hst{background:#0e6e72}.dot-jsn{background:#5546a8}.dot-tip{background:#9a6c00}
+.countdown-box{margin:auto 24px 0;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:var(--radius);padding:14px 16px;font-family:var(--font-mono)}
+.countdown-label{font-size:0.63rem;letter-spacing:0.12em;text-transform:uppercase;color:rgba(255,255,255,0.3);margin-bottom:4px}
+.countdown-value{font-size:1rem;font-weight:600;color:#f5d47a}
+
+/* MAIN */
+main{background:var(--paper);overflow-y:auto;height:100vh}
+.page{display:none;padding:40px 48px;max-width:920px}
+.page.active{display:block}
+
+/* PAGE HEADER */
+.page-header{margin-bottom:32px;padding-bottom:22px;border-bottom:2px solid var(--rule)}
+.page-eyebrow{font-family:var(--font-mono);font-size:0.7rem;letter-spacing:0.14em;text-transform:uppercase;margin-bottom:8px}
+.ey-arr{color:var(--arr)}.ey-hst{color:var(--hst)}.ey-jsn{color:var(--jsn)}.ey-tip{color:var(--tip)}
+.page-title{font-family:var(--font-head);font-size:2.2rem;font-weight:700;letter-spacing:-0.025em;color:var(--ink);line-height:1.1;margin-bottom:10px}
+.page-desc{font-size:0.93rem;color:var(--ink-3);max-width:620px;line-height:1.65}
+
+/* SCHEMA */
+.schema-bar{background:var(--ink);border-radius:var(--radius);padding:14px 20px;font-family:var(--font-mono);font-size:0.76rem;line-height:1.9;margin-bottom:28px;color:rgba(255,255,255,0.5)}
+.schema-bar .t{color:#7dd6d8;font-weight:600}.schema-bar .a{color:#f4a07a}.schema-bar .h{color:#7dd6d8}.schema-bar .j{color:#b3aaed}
+
+/* SECTION TITLE */
+h2{font-family:var(--font-head);font-size:1.2rem;font-weight:600;color:var(--ink);margin:32px 0 14px;padding-bottom:9px;border-bottom:1px solid var(--rule);display:flex;align-items:baseline;gap:10px}
+.h2b{font-family:var(--font-mono);font-size:0.65rem;letter-spacing:0.1em;text-transform:uppercase;padding:3px 8px;border-radius:4px;font-weight:600}
+.h2b-arr{background:var(--arr-bg);color:var(--arr)}.h2b-hst{background:var(--hst-bg);color:var(--hst)}.h2b-jsn{background:var(--jsn-bg);color:var(--jsn)}.h2b-tip{background:var(--tip-bg);color:var(--tip)}
+
+/* GRIDS */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:8px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:8px}
+.s2{grid-column:1/-1}
+
+/* REF CARD */
+.rc{border:1px solid var(--rule);border-radius:var(--radius);overflow:hidden;background:#fff;box-shadow:var(--shadow)}
+.rc-head{padding:10px 16px;font-family:var(--font-mono);font-size:0.67rem;letter-spacing:0.1em;text-transform:uppercase;font-weight:600;border-bottom:1px solid var(--rule-light)}
+.rch-arr{background:var(--arr-bg);color:var(--arr)}.rch-hst{background:var(--hst-bg);color:var(--hst)}.rch-jsn{background:var(--jsn-bg);color:var(--jsn)}.rch-tip{background:var(--tip-bg);color:var(--tip)}
+.rt{width:100%;border-collapse:collapse}
+.rt tr{border-bottom:1px solid var(--rule-light)}.rt tr:last-child{border-bottom:none}
+.rt td{padding:7px 16px;font-size:0.81rem;vertical-align:top}
+.rt td:first-child{font-family:var(--font-mono);font-size:0.75rem;font-weight:500;white-space:nowrap;padding-right:8px;width:1%}
+.rt td:last-child{color:var(--ink-2)}
+.op-arr td:first-child{color:var(--arr)}.op-hst td:first-child{color:var(--hst)}.op-jsn td:first-child{color:var(--jsn)}
+
+/* QUERY CARD */
+.qc{border:1px solid var(--rule);border-radius:var(--radius);overflow:hidden;margin:8px 0;box-shadow:var(--shadow)}
+.qc-head{background:var(--paper-2);padding:8px 14px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--rule-light)}
+.qn{font-family:var(--font-mono);font-size:0.67rem;font-weight:600;padding:2px 7px;border-radius:4px}
+.qn-arr{background:var(--arr-bg);color:var(--arr);border:1px solid var(--arr-rule)}
+.qn-hst{background:var(--hst-bg);color:var(--hst);border:1px solid var(--hst-rule)}
+.qn-jsn{background:var(--jsn-bg);color:var(--jsn);border:1px solid var(--jsn-rule)}
+.qt{font-size:0.81rem;color:var(--ink-2);font-weight:500}
+.qb{background:var(--code-bg);padding:12px 18px;font-family:var(--font-mono);font-size:0.77rem;line-height:1.85;color:var(--code-text);overflow-x:auto;white-space:pre}
+
+/* SQL COLORS */
+.kw{color:#7cb9f0;font-weight:600}.fn{color:#7ed5a0}.str{color:#f4c591}.cm{color:#5c6470;font-style:italic}
+.ha{color:#f4a07a;font-weight:600}.hh{color:#7dd6d8;font-weight:600}.hj{color:#b3aaed;font-weight:600}
+.cast{color:#d4b8f0}
+
+/* CALLOUT */
+.callout{border-radius:var(--radius);padding:13px 17px;margin:14px 0;font-size:0.855rem;line-height:1.65;display:flex;gap:12px;border:1px solid}
+.ci{font-size:1.1rem;flex-shrink:0;margin-top:1px}
+.c-warn{background:var(--tip-bg);border-color:var(--tip-rule);color:#5c3f00}
+.c-info{background:var(--jsn-bg);border-color:var(--jsn-rule);color:#2e2660}
+.c-ok{background:#eef9f2;border-color:#b0e4c0;color:#0d4a22}
+.c-note{background:var(--paper-2);border-color:var(--rule);color:var(--ink-2)}
+.callout strong{font-weight:700}
+code{font-family:var(--font-mono);font-size:0.82em;background:rgba(0,0,0,0.07);padding:1px 5px;border-radius:3px}
+
+/* FLATTEN CARDS */
+.fg{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+.fc{border-radius:var(--radius);padding:16px 18px;border:1px solid}
+.fc-no{background:#eef9f2;border-color:#b0e4c0}.fc-yes{background:var(--arr-bg);border-color:var(--arr-rule)}
+.fc-head{font-family:var(--font-mono);font-size:0.67rem;letter-spacing:0.1em;text-transform:uppercase;font-weight:700;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid}
+.fc-no .fc-head{color:#0d5e22;border-color:#b0e4c0}.fc-yes .fc-head{color:var(--arr);border-color:var(--arr-rule)}
+.fc-list{list-style:none;font-size:0.82rem;line-height:1.7;color:var(--ink-2)}
+.fc-list li{padding:3px 0 3px 18px;position:relative}
+.fc-list li::before{content:'→';position:absolute;left:0}
+.fc-no .fc-list li::before{color:#2d8a4e}.fc-yes .fc-list li::before{color:var(--arr)}
+
+/* TIPS */
+.tip-list{list-style:none}
+.tip-item{display:flex;gap:16px;padding:15px 0;border-bottom:1px solid var(--rule-light);font-size:0.87rem;line-height:1.65;color:var(--ink-2)}
+.tip-item:last-child{border-bottom:none}
+.tip-n{font-family:var(--font-head);font-size:1.45rem;font-weight:700;color:var(--rule);flex-shrink:0;width:36px;line-height:1.2;margin-top:2px}
+.tip-item strong{color:var(--ink);font-weight:700}
+
+/* DOUBLE BOX */
+.dbl{background:var(--code-bg);border:1px solid #2e2a24;border-left:3px solid var(--jsn);border-radius:var(--radius);padding:14px 20px;font-family:var(--font-mono);font-size:0.76rem;line-height:1.85;color:var(--code-text);margin:10px 0;white-space:pre}
+
+/* RECAP */
+.recap-wrap{border:1px solid var(--rule);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow);background:#fff}
+.recap-heads{display:grid;grid-template-columns:1fr 1fr 1fr}
+.recap-col-h{padding:10px 14px;font-family:var(--font-mono);font-size:0.67rem;letter-spacing:0.1em;text-transform:uppercase;font-weight:600;border-bottom:1px solid var(--rule-light)}
+.rc-arr-h{background:var(--arr-bg);color:var(--arr);border-right:1px solid var(--arr-rule)}
+.rc-hst-h{background:var(--hst-bg);color:var(--hst);border-right:1px solid var(--hst-rule)}
+.rc-jsn-h{background:var(--jsn-bg);color:var(--jsn)}
+.recap-rows{display:grid;grid-template-columns:1fr 1fr 1fr}
+.recap-col{border-right:1px solid var(--rule-light)}.recap-col:last-child{border-right:none}
+.rrow{display:grid;grid-template-columns:1fr 1fr;padding:5px 14px;gap:6px;border-bottom:1px solid var(--rule-light);font-size:0.77rem;line-height:1.4}
+.rrow:last-child{border-bottom:none}
+.rrow .rq{color:var(--ink-3);font-size:0.75rem}.rrow .ra{font-family:var(--font-mono);font-size:0.69rem}
+.ra-arr{color:var(--arr)}.ra-hst{color:var(--hst)}.ra-jsn{color:var(--jsn)}
+
+/* NINJA */
+.ninja{background:var(--ink);border-radius:var(--radius);padding:18px 22px;margin-bottom:26px;display:flex;gap:16px;align-items:flex-start}
+.ninja-icon{font-size:1.8rem;flex-shrink:0;margin-top:2px}
+.ninja-txt{font-size:0.875rem;color:rgba(255,255,255,0.7);line-height:1.65}
+.ninja-txt strong{color:#f5d47a}
+
+@media(max-width:820px){
+  .layout{grid-template-columns:1fr}
+  aside{position:relative;height:auto}
+  main{height:auto}
+  .page{padding:24px 18px}
+  .g2,.g3,.fg{grid-template-columns:1fr}
+  .recap-heads,.recap-rows{grid-template-columns:1fr}
+  .recap-col{border-right:none;border-bottom:1px solid var(--rule-light)}
+}
+</style>
+</head>
+<body>
+<div class="layout">
+
+<aside>
+  <div class="brand">
+    <div class="brand-sub">IUT Montpellier · 2A · 2025–2026</div>
+    <h1>BD4<br>Extensions SQL</h1>
+  </div>
+  <div class="nav-label">Cours</div>
+  <div class="nav-item active-arr" onclick="show('arr',this)"><span class="nav-dot dot-arr"></span>ARRAY</div>
+  <div class="nav-item" onclick="show('hst',this)"><span class="nav-dot dot-hst"></span>HSTORE</div>
+  <div class="nav-item" onclick="show('jsn',this)"><span class="nav-dot dot-jsn"></span>JSON / JSONB</div>
+  <div class="nav-label" style="margin-top:8px">Méthode</div>
+  <div class="nav-item" onclick="show('tip',this)"><span class="nav-dot dot-tip"></span>Pièges &amp; Astuces</div>
+  <div class="countdown-box">
+    <div class="countdown-label">Devoir vendredi</div>
+    <div class="countdown-value" id="cd">—</div>
+  </div>
+</aside>
+
+<main>
+
+<!-- ═══ ARRAY ═══ -->
+<div id="p-arr" class="page active">
+  <div class="page-header">
+    <div class="page-eyebrow ey-arr">Type collection — SQL:1999</div>
+    <div class="page-title">ARRAY</div>
+    <div class="page-desc">Stocke une collection ordonnée de valeurs dans un attribut. Évite une table de jonction, au prix d'un schéma hors première forme normale (NF²).</div>
+  </div>
+
+  <div class="schema-bar">
+    <span class="t">FILMS</span> (idFilm, titreFilm, paysFilm, <span class="a">{categoriesFilm}</span>, <span class="j">entreesFilm</span>, critiquesFilm)<br>
+    <span class="t">ACTEURS</span> (idActeur, nomActeur, prenomActeur, <span class="h">infosActeur</span>)<br>
+    <span class="t">JOUER</span> (idFilm#, idActeur#)
+  </div>
+
+  <h2><span class="h2b h2b-arr">Opérateurs</span> Sur les tableaux</h2>
+  <div class="g2">
+    <div class="rc">
+      <div class="rc-head rch-arr">Containment &amp; test</div>
+      <table class="rt op-arr">
+        <tr><td>arr @&gt; arr</td><td>Le 1er contient tous les éléments du 2nd</td></tr>
+        <tr><td>arr &lt;@ arr</td><td>Tous les éléments du 1er sont dans le 2nd</td></tr>
+        <tr><td>arr &amp;&amp; arr</td><td>Au moins 1 élément commun</td></tr>
+        <tr><td>arr || arr</td><td>Concaténation de deux tableaux</td></tr>
+        <tr><td>arr[i]</td><td>i-ème élément — <strong>index commence à 1</strong></td></tr>
+        <tr><td>arr[i:j]</td><td>Tranche de i à j</td></tr>
+        <tr><td>'x' = ANY(arr)</td><td>La valeur x est dans le tableau</td></tr>
+        <tr><td>'x' &lt; ALL(arr)</td><td>x inférieur à tous les éléments</td></tr>
+      </table>
+    </div>
+    <div class="rc">
+      <div class="rc-head rch-arr">Fonctions</div>
+      <table class="rt op-arr">
+        <tr><td>cardinality(arr)</td><td>Nombre d'éléments (0 si vide, null si null)</td></tr>
+        <tr><td>array_length(arr, 1)</td><td>Longueur de la dimension 1</td></tr>
+        <tr><td>unnest(arr)</td><td>Aplatit → une ligne par élément (jointure interne)</td></tr>
+        <tr><td>array_agg(expr)</td><td>Agrège un ensemble en tableau (inverse d'unnest)</td></tr>
+        <tr><td>array_append(arr, x)</td><td>Ajoute x à la fin</td></tr>
+        <tr><td>array_prepend(x, arr)</td><td>Ajoute x au début</td></tr>
+        <tr><td>array_remove(arr, x)</td><td>Supprime toutes les occurrences de x</td></tr>
+        <tr><td>array_replace(arr,x,y)</td><td>Remplace chaque x par y</td></tr>
+        <tr><td>trim_array(arr, n)</td><td>Supprime les n derniers éléments</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <h2><span class="h2b h2b-arr">Séries 1 &amp; 3</span> Requêtes types</h2>
+  <div class="g2">
+    <div>
+      <div class="qc">
+        <div class="qc-head"><span class="qn qn-arr">R01</span><span class="qt">Films classés dans une catégorie précise</span></div>
+        <div class="qb"><span class="kw">SELECT</span> titreFilm
+<span class="kw">FROM</span> Films
+<span class="kw">WHERE</span> <span class="ha">categoriesFilm @&gt; '{"SF"}'</span>;</div>
+      </div>
+      <div class="qc">
+        <div class="qc-head"><span class="qn qn-arr">R02</span><span class="qt">Nombre de catégories d'un film</span></div>
+        <div class="qb"><span class="kw">SELECT</span> <span class="fn">cardinality</span>(categoriesFilm) <span class="kw">AS</span> nbcategories
+<span class="kw">FROM</span> Films
+<span class="kw">WHERE</span> titreFilm = <span class="str">'La Vie est belle'</span>;</div>
+      </div>
+      <div class="qc">
+        <div class="qc-head"><span class="qn qn-arr">R04</span><span class="qt">Catégories sous forme de lignes (unnest)</span></div>
+        <div class="qb"><span class="kw">SELECT</span> <span class="fn">unnest</span>(categoriesFilm) <span class="kw">AS</span> Categorie
+<span class="kw">FROM</span> Films
+<span class="kw">WHERE</span> titreFilm = <span class="str">'Parasite'</span>;</div>
+      </div>
+      <div class="qc">
+        <div class="qc-head"><span class="qn qn-arr">R07</span><span class="qt">Films US avec catégorie commune avec Forrest Gump</span></div>
+        <div class="qb"><span class="kw">SELECT</span> f.titreFilm
+<span class="kw">FROM</span> Films f <span class="kw">JOIN</span> Films fg
+  <span class="kw">ON</span> <span class="ha">f.categoriesFilm &amp;&amp; fg.categoriesFilm</span>
+<span class="kw">WHERE</span> f.paysFilm = <span class="str">'USA'</span>
+  <span class="kw">AND</span> fg.titreFilm = <span class="str">'Forrest Gump'</span>;</div>
+      </div>
+    </div>
+    <div>
+      <div class="qc">
+        <div class="qc-head"><span class="qn qn-arr">R15</span><span class="qt">Nb de catégories distinctes — tous films confondus</span></div>
+        <div class="qb"><span class="kw">SELECT</span> <span class="fn">COUNT</span>(<span class="kw">DISTINCT</span> cat) <span class="kw">AS</span> nbcategories
+<span class="kw">FROM</span> Films, <span class="fn">unnest</span>(categoriesFilm) <span class="kw">AS</span> cat;</div>
+      </div>
+      <div class="qc">
+        <div class="qc-head"><span class="qn qn-arr">R16</span><span class="qt">Catégories par film français — conserver les films sans catégorie</span></div>
+        <div class="qb"><span class="kw">SELECT</span> titreFilm, cat <span class="kw">AS</span> categoriefilm
+<span class="kw">FROM</span> Films
+  <span class="ha"><span class="kw">LEFT JOIN</span> <span class="fn">unnest</span>(categoriesFilm) <span class="kw">AS</span> cat <span class="kw">ON true</span></span>
+<span class="kw">WHERE</span> paysFilm = <span class="str">'France'</span>;
+<span class="cm">-- LEFT JOIN préserve les films sans catégorie</span></div>
+      </div>
+      <div class="qc">
+        <div class="qc-head"><span class="qn qn-arr">R17</span><span class="qt">Films ayant TOUTES les catégories de "12 hommes en colère"</span></div>
+        <div class="qb"><span class="kw">SELECT</span> f.titreFilm
+<span class="kw">FROM</span> Films f <span class="kw">JOIN</span> Films ref
+  <span class="kw">ON</span> <span class="ha">f.categoriesFilm @&gt; ref.categoriesFilm</span>
+<span class="kw">WHERE</span> ref.titreFilm = <span class="str">'12 hommes en colère'</span>;</div>
+      </div>
+      <div class="qc">
+        <div class="qc-head"><span class="qn qn-arr">R18</span><span class="qt">Films avec EXACTEMENT les mêmes catégories</span></div>
+        <div class="qb"><span class="kw">SELECT</span> f.titreFilm
+<span class="kw">FROM</span> Films f <span class="kw">JOIN</span> Films ref
+  <span class="kw">ON</span> <span class="ha">f.categoriesFilm @&gt; ref.categoriesFilm</span>
+  <span class="kw">AND</span> <span class="ha">f.categoriesFilm &lt;@ ref.categoriesFilm</span>
+<span class="kw">WHERE</span> ref.titreFilm = <span class="str">'12 hommes en colère'</span>;
+<span class="cm">-- @> ET <@ simultanément = même ensemble</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="callout c-warn">
+    <span class="ci">⚠</span>
+    <div><strong>unnest() = jointure interne.</strong> Les lignes dont le tableau est vide ou NULL disparaissent. Pour les conserver : <code>LEFT JOIN unnest(categoriesFilm) AS cat ON true</code>.</div>
+  </div>
+</div>
+
+<!-- ═══ HSTORE ═══ -->
+<div id="p-hst" class="page">
+  <div class="page-header">
+    <div class="page-eyebrow ey-hst">Extension PostgreSQL — Clé / Valeur</div>
+    <div class="page-title">HSTORE</div>
+    <div class="page-desc">Stocke des paires clé–valeur (chaînes uniquement) dans un seul attribut. Utile pour des propriétés semi-structurées rarement renseignées. Aucune contrainte d'intégrité vérifiée par le SGBD.</div>
+  </div>
+
+  <h2><span class="h2b h2b-hst">Référence</span> Opérateurs et fonctions</h2>
+  <div class="g2">
+    <div class="rc">
+      <div class="rc-head rch-hst">Opérateurs</div>
+      <table class="rt op-hst">
+        <tr><td>hs -&gt; 'cle'</td><td>Valeur de la clé (NULL si absente)</td></tr>
+        <tr><td>hs -&gt; text[]</td><td>Valeurs pour plusieurs clés</td></tr>
+        <tr><td>hs ? 'cle'</td><td>La clé existe-t-elle ? → boolean</td></tr>
+        <tr><td>hs ?&amp; text[]</td><td>Toutes ces clés existent ? → boolean</td></tr>
+        <tr><td>hs ?| text[]</td><td>Au moins une de ces clés existe ?</td></tr>
+        <tr><td>hs @&gt; hs</td><td>Contient la / les paire(s) clé⇒valeur ?</td></tr>
+        <tr><td>hs &lt;@ hs</td><td>Est contenu dans l'autre hstore ?</td></tr>
+        <tr><td>hs || hs</td><td>Concatène (ajoute / écrase si clé existante)</td></tr>
+        <tr><td>hs - 'cle'</td><td>Supprime la clé du hstore</td></tr>
+      </table>
+    </div>
+    <div class="rc">
+      <div class="rc-head rch-hst">Fonctions</div>
+      <table class="rt op-hst">
+        <tr><td>akeys(hs)</td><td>Tableau text[] des clés</td></tr>
+        <tr><td>skeys(hs)</td><td>Ensemble des clés — une ligne par clé</td></tr>
+        <tr><td>avals(hs)</td><td>Tableau text[] des valeurs</td></tr>
+        <tr><td>svals(hs)</td><td>Ensemble des valeurs — une ligne par valeur</td></tr>
+        <tr><td>each(hs)</td><td>Ensemble (key, value) — une ligne par paire</td></tr>
+        <tr><td>exist(hs,'cle')</td><td>Équivalent de l'opérateur ?</td></tr>
+        <tr><td>defined(hs,'cle')</td><td>Clé présente avec valeur non NULL ?</td></tr>
+        <tr><td>delete(hs,'cle')</td><td>Supprime la clé (= opérateur -)</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <h2><span class="h2b h2b-hst">Séries 2 &amp; 3</span> Requêtes types</h2>
+  <div class="g2">
+    <div>
+      <div class="qc">
+        <div class="qc-head"><span class="qn qn-hst">R08</span><span class="qt">Acteurs qui ont la clé "princesse"</span></div>
+        <div class="qb"><span class="kw">SELECT</span> nomActeur, prenomActeur
+<span class="kw">FROM</span> Acteurs
+<span class="kw">WHERE</span> <span class="hh">infosActeur ? 'princesse'</span>;</div>
+      </div>
+      <div class="qc">
+        <div class="qc-head"><span class="qn qn-hst">R09</span><span class="qt">Acteurs d'un pays donné (clé + valeur)</span></div>
+        <div class="qb"><span class="kw">SELECT</span> nomActeur, prenomActeur
+<span class="kw">FROM</span> Acteurs
+<span class="kw">WHERE</span> <span class="hh">infosActeur @&gt; '"pays"=>"Corée du Sud"'</span>;
+<span class="cm">-- ou : infosActeur->'pays' = 'Corée du Sud'</span></div>
+      </div>
+      <div class="qc">
+        <div class="qc-head"><span class="qn qn-hst">R10</span><span class="qt">Acteurs ayant la clé taille ET mariages</span></div>
+        <div class="qb"><span class="kw">SELECT</span> nomActeur, prenomActeur
+<span class="kw">FROM</span> Acteurs
+<span class="kw">WHERE</span> <span class="hh">infosActeur ?&amp; ARRAY['taille','mariages']</span>;</div>
+      </div>
+      <div class="qc">
+        <div class="qc-head"><span class="qn qn-hst">R11</span><span class="qt">Toutes les paires clé/valeur d'un acteur</span></div>
+        <div class="qb"><span class="kw">SELECT</span> key, value
+<span class="kw">FROM</span> Acteurs, <span class="fn">each</span>(infosActeur)
+<span class="kw">WHERE</span> nomActeur = <span class="str">'Depardieu'</span>;</div>
+      </div>
+      <div class="qc">
+        <div class="qc-head"><span class="qn qn-hst">R14</span><span class="qt">Acteurs avec ≥ 1 clé commune avec Meryl Streep</span></div>
+        <div class="qb"><span class="kw">SELECT</span> a.nomActeur, a.prenomActeur
+<span class="kw">FROM</span> Acteurs a <span class="kw">JOIN</span> Acteurs ref
+  <span class="kw">ON</span> <span class="hh">akeys(a.infosActeur) &amp;&amp; akeys(ref.infosActeur)</span>
+<span class="kw">WHERE</span> ref.nomActeur = <span class="str">'Streep'</span>
+  <span class="kw">AND</span> ref.prenomActeur = <span class="str">'Meryl'</span>;</div>
+      </div>
+    </div>
+    <div>
+      <div class="qc">
+        <div class="qc-head"><span class="qn qn-hst">R19</span><span class="qt">Acteurs dont on ne connaît pas le sexe</span></div>
+        <div class="qb"><span class="kw">SELECT</span> nomActeur, prenomActeur
+<span class="kw">FROM</span> Acteurs
+<span class="kw">WHERE</span> <span class="hh">NOT infosActeur ? 'sexe'</span>;</div>
+      </div>
+      <div class="qc">
+        <div class="qc-head"><span class="qn qn-hst">R20</span><span class="qt">Acteurs français masculins avec décès XOR taille</span></div>
+        <div class="qb"><span class="kw">SELECT</span> nomActeur, prenomActeur
+<span class="kw">FROM</span> Acteurs
+<span class="kw">WHERE</span> infosActeur @&gt; <span class="str">'"pays"=>"France","sexe"=>"M"'</span>
+  <span class="kw">AND</span> (infosActeur ? <span class="str">'dateDeces'</span>) != (infosActeur ? <span class="str">'taille'</span>);
+<span class="cm">-- != sur boolean = XOR : l'un ou l'autre, pas les deux</span></div>
+      </div>
+      <div class="qc">
+        <div class="qc-head"><span class="qn qn-hst">R21</span><span class="qt">Acteur avec le plus grand nombre de mariages</span></div>
+        <div class="qb"><span class="kw">SELECT</span> nomActeur, prenomActeur
+<span class="kw">FROM</span> Acteurs
+<span class="kw">WHERE</span> (infosActeur-><span class="str">'mariages'</span>)<span class="cast">::int</span> =
+  (<span class="kw">SELECT</span> <span class="fn">MAX</span>((infosActeur-><span class="str">'mariages'</span>)<span class="cast">::int</span>)
+   <span class="kw">FROM</span> Acteurs);</div>
+      </div>
+      <div class="qc">
+        <div class="qc-head"><span class="qn qn-hst">R22</span><span class="qt">Acteurs ayant TOUTES les clés de Greta Garbo</span></div>
+        <div class="qb"><span class="kw">SELECT</span> a.nomActeur, a.prenomActeur
+<span class="kw">FROM</span> Acteurs a <span class="kw">JOIN</span> Acteurs ref
+  <span class="kw">ON</span> <span class="hh">a.infosActeur @&gt; (ref.infosActeur - avals(ref.infosActeur))</span>
+<span class="kw">WHERE</span> ref.nomActeur=<span class="str">'Garbo'</span> <span class="kw">AND</span> ref.prenomActeur=<span class="str">'Greta'</span>;
+<span class="cm">-- hs - text[] supprime les valeurs → garde clés avec NULL</span></div>
+      </div>
+      <div class="qc">
+        <div class="qc-head"><span class="qn qn-hst">R28</span><span class="qt">Acteurs avec EXACTEMENT les mêmes clés que Garbo</span></div>
+        <div class="qb"><span class="kw">SELECT</span> a.nomActeur, a.prenomActeur
+<span class="kw">FROM</span> Acteurs a <span class="kw">JOIN</span> Acteurs ref
+  <span class="kw">ON</span> <span class="hh">akeys(a.infosActeur) @&gt; akeys(ref.infosActeur)</span>
+  <span class="kw">AND</span> <span class="hh">akeys(a.infosActeur) &lt;@ akeys(ref.infosActeur)</span>
+<span class="kw">WHERE</span> ref.nomActeur=<span class="str">'Garbo'</span> <span class="kw">AND</span> ref.prenomActeur=<span class="str">'Greta'</span>;</div>
+      </div>
+    </div>
+  </div>
+  <div class="callout c-info">
+    <span class="ci">💡</span>
+    <div><strong>@> vs -> pour HSTORE :</strong> <code>infosActeur @> '"pays"=>"France"'</code> teste clé ET valeur (indexable GIN). <code>infosActeur->'pays' = 'France'</code> produit le même résultat mais ne peut pas utiliser un index GIN.</div>
+  </div>
+</div>
+
+<!-- ═══ JSON ═══ -->
+<div id="p-jsn" class="page">
+  <div class="page-header">
+    <div class="page-eyebrow ey-jsn">SQL:2016 / PostgreSQL 9.4+ — Type jsonb</div>
+    <div class="page-title">JSON / JSONB</div>
+    <div class="page-desc">Documents JSON binaires, compressés et indexables. L'attribut <strong>entreesFilm</strong> contient un objet racine avec un tableau <em>cinemas</em>, chaque cinéma contenant lui-même un tableau <em>seances</em>.</div>
+  </div>
+  <div class="callout c-ok" style="margin-bottom:24px">
+    <span class="ci">📋</span>
+    <div>Le devoir porte sur les <strong>3 premières séries</strong>. R46/R47 → double aplatissage. R48 → <code>jsonb_array_length</code>. Règle complète sur quand aplatir dans l'onglet <em>Pièges &amp; Astuces</em>.</div>
+  </div>
+
+  <h2><span class="h2b h2b-jsn">Référence</span> Opérateurs et fonctions JSONB</h2>
+  <div class="g2">
+    <div class="rc">
+      <div class="rc-head rch-jsn">Opérateurs d'accès et de navigation</div>
+      <table class="rt op-jsn">
+        <tr><td>json -&gt; 'cle'</td><td>Extrait l'objet JSON — résultat <strong>jsonb</strong></td></tr>
+        <tr><td>json -&gt;&gt; 'cle'</td><td>Extrait la valeur — résultat <strong>text</strong></td></tr>
+        <tr><td>json -&gt; int</td><td>n-ième élément du tableau (base <strong>0</strong>)</td></tr>
+        <tr><td>json -&gt;&gt; int</td><td>Valeur du n-ième élément en text</td></tr>
+        <tr><td>json #&gt; text[]</td><td>Valeur par chemin : <code>#&gt; '{cinemas,0}'</code></td></tr>
+        <tr><td>json @&gt; json</td><td>La 1ère valeur contient-elle la 2ème ?</td></tr>
+        <tr><td>json ? 'cle'</td><td>Clé de haut niveau ou elt de tableau existe ?</td></tr>
+        <tr><td>json ?| text[]</td><td>Une de ces clés/valeurs existe ?</td></tr>
+        <tr><td>json ?&amp; text[]</td><td>Toutes ces clés/valeurs existent ?</td></tr>
+      </table>
+    </div>
+    <div class="rc">
+      <div class="rc-head rch-jsn">Fonctions d'aplatissage</div>
+      <table class="rt op-jsn">
+        <tr><td>jsonb_array_elements(j)</td><td>Aplatit tableau → une ligne jsonb par élément</td></tr>
+        <tr><td>jsonb_array_elements_text(j)</td><td>Aplatit tableau → une ligne text par élément</td></tr>
+        <tr><td>jsonb_array_length(j)</td><td>Nombre d'éléments du tableau JSON</td></tr>
+        <tr><td>jsonb_each(j)</td><td>Paires (key, value) de haut niveau</td></tr>
+        <tr><td>jsonb_each_text(j)</td><td>Idem, valeurs en text</td></tr>
+        <tr><td>jsonb_to_recordset(j)</td><td>Tableau → lignes typées avec clause AS</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <h2><span class="h2b h2b-jsn">Série 1</span> Requêtes simples — sans aplatir</h2>
+  <div class="g2">
+    <div>
+      <div class="qc">
+        <div class="qc-head"><span class="qn qn-jsn">R31</span><span class="qt">Films sans numéro d'exploitation</span></div>
+        <div class="qb"><span class="kw">SELECT</span> titreFilm
+<span class="kw">FROM</span> Films
+<span class="kw">WHERE</span> <span class="hj">NOT entreesFilm ? 'numExploitation'</span>;
+<span class="cm">-- ou : entreesFilm->>'numExploitation' IS NULL</span></div>
+      </div>
+      <div class="qc">
+        <div class="qc-head"><span class="qn qn-jsn">R33</span><span class="qt">Films à l'affiche depuis plus de 3 semaines</span></div>
+        <div class="qb"><span class="kw">SELECT</span> titreFilm, entreesFilm->><span class="str">'numExploitation'</span>
+<span class="kw">FROM</span> Films
+<span class="kw">WHERE</span> (<span class="hj">entreesFilm->>'nbSemaines'</span>)<span class="cast">::int</span> &gt; 3;</div>
+      </div>
+    </div>
+    <div>
+      <div class="qc">
+        <div class="qc-head"><span class="qn qn-jsn">R34</span><span class="qt">Films français dans le cinéma "Le Cinoche"</span></div>
+        <div class="qb"><span class="kw">SELECT</span> titreFilm
+<span class="kw">FROM</span> Films
+<span class="kw">WHERE</span> paysFilm = <span class="str">'France'</span>
+  <span class="kw">AND</span> <span class="hj">entreesFilm @&gt; '{"cinemas":[{"nomCinema":"Le Cinoche"}]}'</span>;</div>
+      </div>
+      <div class="qc">
+        <div class="qc-head"><span class="qn qn-jsn">R36</span><span class="qt">Noms des cinémas projetant "Parasite"</span></div>
+        <div class="qb"><span class="kw">SELECT</span> cinema->><span class="str">'nomCinema'</span>
+<span class="kw">FROM</span> Films,
+  <span class="fn">jsonb_array_elements</span>(entreesFilm-><span class="str">'cinemas'</span>) <span class="kw">AS</span> cinema
+<span class="kw">WHERE</span> titreFilm = <span class="str">'Parasite'</span>;</div>
+      </div>
+    </div>
+  </div>
+
+  <h2><span class="h2b h2b-jsn">Série 2</span> Sans aplatir les tableaux</h2>
+  <div class="g2">
+    <div>
+      <div class="qc">
+        <div class="qc-head"><span class="qn qn-jsn">R38</span><span class="qt">Film à l'affiche depuis le plus longtemps</span></div>
+        <div class="qb"><span class="kw">SELECT</span> titreFilm
+<span class="kw">FROM</span> Films
+<span class="kw">WHERE</span> (entreesFilm->><span class="str">'nbSemaines'</span>)<span class="cast">::int</span> =
+  (<span class="kw">SELECT</span> <span class="fn">MAX</span>((entreesFilm->><span class="str">'nbSemaines'</span>)<span class="cast">::int</span>)
+   <span class="kw">FROM</span> Films);</div>
+      </div>
+    </div>
+    <div>
+      <div class="qc">
+        <div class="qc-head"><span class="qn qn-jsn">R39–40</span><span class="qt">Condition sur objet imbriqué dans un tableau</span></div>
+        <div class="qb"><span class="cm">-- Cinéma + agglomération</span>
+<span class="kw">WHERE</span> <span class="hj">entreesFilm @&gt; '{"cinemas":[{"nomCinema":"Royal","agglomeration":"Toulouse"}]}'</span>
+
+<span class="cm">-- Séance dans un cinéma précis (objet dans tableau dans objet dans tableau)</span>
+<span class="kw">WHERE</span> <span class="hj">entreesFilm @&gt; '{"cinemas":[{"nomCinema":"CGR Lattes","seances":[{"jour":"vendredi"}]}]}'</span></div>
+      </div>
+    </div>
+  </div>
+
+  <h2><span class="h2b h2b-jsn">Série 3</span> Avec aplatissage des tableaux</h2>
+  <div class="g2">
+    <div>
+      <div class="qc">
+        <div class="qc-head"><span class="qn qn-jsn">R41</span><span class="qt">Agglomérations projetant un film catalan</span></div>
+        <div class="qb"><span class="kw">SELECT DISTINCT</span> cinema->><span class="str">'agglomeration'</span> <span class="kw">AS</span> agglo
+<span class="kw">FROM</span> Films,
+  <span class="fn">jsonb_array_elements</span>(entreesFilm-><span class="str">'cinemas'</span>) <span class="kw">AS</span> cinema
+<span class="kw">WHERE</span> paysFilm = <span class="str">'Catalogne'</span>;</div>
+      </div>
+      <div class="qc">
+        <div class="qc-head"><span class="qn qn-jsn">R43</span><span class="qt">Nb total de séances par cinéma de Montpellier</span></div>
+        <div class="qb"><span class="kw">SELECT</span> cinema->><span class="str">'nomCinema'</span>,
+  <span class="fn">SUM</span>((cinema->><span class="str">'nbSeances'</span>)<span class="cast">::int</span>) <span class="kw">AS</span> nbseances
+<span class="kw">FROM</span> Films,
+  <span class="fn">jsonb_array_elements</span>(entreesFilm-><span class="str">'cinemas'</span>) <span class="kw">AS</span> cinema
+<span class="kw">WHERE</span> cinema->><span class="str">'agglomeration'</span> = <span class="str">'Montpellier'</span>
+<span class="kw">GROUP BY</span> cinema->><span class="str">'nomCinema'</span>;</div>
+      </div>
+      <div class="qc">
+        <div class="qc-head"><span class="qn qn-jsn">R45</span><span class="qt">Cinémas ayant projeté "Parasite" mercredi — <em>@> suffit, pas de double aplatissage</em></span></div>
+        <div class="qb"><span class="kw">SELECT</span> cinema->><span class="str">'nomCinema'</span>
+<span class="kw">FROM</span> Films,
+  <span class="fn">jsonb_array_elements</span>(entreesFilm-><span class="str">'cinemas'</span>) <span class="kw">AS</span> cinema
+<span class="kw">WHERE</span> titreFilm = <span class="str">'Parasite'</span>
+  <span class="kw">AND</span> <span class="hj">cinema @&gt; '{"seances":[{"jour":"mercredi"}]}'</span>;
+<span class="cm">-- @> teste l'existence dans le sous-tableau sans l'aplatir</span></div>
+      </div>
+    </div>
+    <div>
+      <div class="qc">
+        <div class="qc-head"><span class="qn qn-jsn">R46</span><span class="qt">Jours de projection dans un cinéma — <em>double aplatissage obligatoire</em></span></div>
+        <div class="qb"><span class="kw">SELECT DISTINCT</span> seance->><span class="str">'jour'</span> <span class="kw">AS</span> joursemaine
+<span class="kw">FROM</span> Films,
+  <span class="fn">jsonb_array_elements</span>(entreesFilm-><span class="str">'cinemas'</span>) <span class="kw">AS</span> cinema,
+  <span class="fn">jsonb_array_elements</span>(cinema-><span class="str">'seances'</span>) <span class="kw">AS</span> seance
+<span class="kw">WHERE</span> titreFilm = <span class="str">'La Vie est belle'</span>
+  <span class="kw">AND</span> cinema->><span class="str">'nomCinema'</span> = <span class="str">'Le Cinoche'</span>
+  <span class="kw">AND</span> cinema->><span class="str">'agglomeration'</span> = <span class="str">'Béziers'</span>;</div>
+      </div>
+      <div class="qc">
+        <div class="qc-head"><span class="qn qn-jsn">R47</span><span class="qt">Séances et moy. spectateurs par jour — <em>double aplatissage</em></span></div>
+        <div class="qb"><span class="kw">SELECT</span> seance->><span class="str">'jour'</span> <span class="kw">AS</span> joursemaine,
+  <span class="fn">COUNT</span>(*) <span class="kw">AS</span> nbseances,
+  <span class="fn">AVG</span>((seance->><span class="str">'nbEntrees'</span>)<span class="cast">::int</span>) <span class="kw">AS</span> moyspectateurs
+<span class="kw">FROM</span> Films,
+  <span class="fn">jsonb_array_elements</span>(entreesFilm-><span class="str">'cinemas'</span>) <span class="kw">AS</span> cinema,
+  <span class="fn">jsonb_array_elements</span>(cinema-><span class="str">'seances'</span>) <span class="kw">AS</span> seance
+<span class="kw">GROUP BY</span> joursemaine;</div>
+      </div>
+      <div class="qc">
+        <div class="qc-head"><span class="qn qn-jsn">R48</span><span class="qt">Films à l'affiche dans TOUS les cinémas</span></div>
+        <div class="qb"><span class="kw">SELECT</span> titreFilm
+<span class="kw">FROM</span> Films
+<span class="kw">WHERE</span> <span class="fn">jsonb_array_length</span>(entreesFilm-><span class="str">'cinemas'</span>) =
+  (<span class="kw">SELECT</span> <span class="fn">COUNT</span>(<span class="kw">DISTINCT</span> cinema->><span class="str">'nomCinema'</span>)
+   <span class="kw">FROM</span> Films,
+   <span class="fn">jsonb_array_elements</span>(entreesFilm-><span class="str">'cinemas'</span>) <span class="kw">AS</span> cinema);</div>
+      </div>
+    </div>
+  </div>
+  <div class="callout c-warn">
+    <span class="ci">⚠</span>
+    <div><strong>-> vs ->> :</strong> <code>-></code> retourne du <strong>jsonb</strong> (naviguer, utiliser avec <code>@></code> ou <code>?</code>). <code>->></code> retourne du <strong>text</strong> (comparer avec <code>= 'val'</code>, caster en <code>::int</code>). Toujours caster depuis <code>->></code>, jamais depuis <code>-></code>.</div>
+  </div>
+</div>
+
+<!-- ═══ TIPS ═══ -->
+<div id="p-tip" class="page">
+  <div class="page-header">
+    <div class="page-eyebrow ey-tip">Méthodologie &amp; points de vigilance</div>
+    <div class="page-title">Pièges &amp; Astuces</div>
+    <div class="page-desc">La règle centrale du cours : n'aplatir un tableau que quand c'est strictement nécessaire. Le double aplatissage suit la même logique appliquée à deux niveaux imbriqués.</div>
+  </div>
+
+  <div class="ninja">
+    <div class="ninja-icon">🥷</div>
+    <div class="ninja-txt">
+      <strong>Pour une très bonne note</strong> — Séries 4 HSTORE (R23–R24) et série 4 JSON (R49–R52). La R52 est la plus délicate : film avec le plus d'entrées <em>par jour</em> → double aplatissage + agrégation + sous-requête MAX.
+    </div>
+  </div>
+
+  <h2><span class="h2b h2b-tip">Règle fondamentale</span> Quand aplatir un tableau ?</h2>
+  <div class="fg">
+    <div class="fc fc-no">
+      <div class="fc-head">✓ Ne pas aplatir — utiliser @&gt;, ?, &amp;&amp;</div>
+      <ul class="fc-list">
+        <li>Tester si un élément <strong>existe</strong> dans le tableau<br><code>categoriesFilm @&gt; '{"SF"}'</code></li>
+        <li>Vérifier si deux tableaux ont un <strong>élément commun</strong><br><code>arr1 &amp;&amp; arr2</code></li>
+        <li>Récupérer le tableau <strong>entier</strong> sur une seule ligne<br><code>entreesFilm->'cinemas'</code></li>
+        <li>Accéder à un <strong>élément précis</strong> par indice<br><code>->>0</code> (1er élément)</li>
+        <li><strong>Compter</strong> les éléments du tableau<br><code>jsonb_array_length()</code> / <code>cardinality()</code></li>
+        <li>Condition sur un objet dans un <strong>sous-tableau</strong><br><code>cinema @&gt; '{"seances":[{"jour":"mercredi"}]}'</code></li>
+      </ul>
+    </div>
+    <div class="fc fc-yes">
+      <div class="fc-head">⚡ Aplatir obligatoire — unnest / jsonb_array_elements</div>
+      <ul class="fc-list">
+        <li>Vouloir <strong>une ligne par élément</strong> dans le résultat<br><code>SELECT unnest(categoriesFilm) AS cat</code></li>
+        <li>Faire un <strong>GROUP BY / COUNT / SUM / AVG</strong> sur les éléments<br>R43, R47 : nb séances, moy. spectateurs</li>
+        <li><strong>Afficher</strong> une propriété d'objets du tableau dans le SELECT<br>R41 : afficher l'agglomération de chaque cinéma</li>
+        <li>Compter les catégories <strong>distinctes sur tous les films</strong><br>R15 : <code>COUNT(DISTINCT cat)</code> après unnest</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout c-info">
+    <span class="ci">🔁</span>
+    <div>
+      <strong>Double aplatissage (R46, R47)</strong> — Structure : <code>cinemas[{ seances[{jour, nbEntrees}] }]</code>. Pour accéder aux séances dans le SELECT ou GROUP BY, il faut d'abord aplatir les cinémas, <em>puis</em> aplatir les séances du cinéma obtenu. Les deux <code>jsonb_array_elements</code> s'enchaînent dans le FROM.
+    </div>
+  </div>
+
+  <div class="dbl"><span class="cm">-- ✅ Double aplatissage nécessaire (R46, R47) : on veut les jours dans le SELECT</span>
+<span class="kw">FROM</span> Films,
+  <span class="fn">jsonb_array_elements</span>(entreesFilm-><span class="str">'cinemas'</span>) <span class="kw">AS</span> cinema,   <span class="cm">-- niveau 1</span>
+  <span class="fn">jsonb_array_elements</span>(cinema-><span class="str">'seances'</span>) <span class="kw">AS</span> seance         <span class="cm">-- niveau 2</span>
+
+<span class="cm">-- ❌ Double aplatissage inutile (R45) : tester si une séance existe suffit</span>
+<span class="kw">FROM</span> Films,
+  <span class="fn">jsonb_array_elements</span>(entreesFilm-><span class="str">'cinemas'</span>) <span class="kw">AS</span> cinema
+<span class="kw">WHERE</span> <span class="hj">cinema @&gt; '{"seances":[{"jour":"mercredi"}]}'</span>   <span class="cm">-- @> suffit !</span></div>
+
+  <h2 style="margin-top:28px"><span class="h2b h2b-tip">8 points clés</span> À retenir absolument</h2>
+  <div class="rc">
+    <div class="rc-head rch-tip">Erreurs fréquentes et solutions</div>
+    <ul class="tip-list" style="padding:0 20px 6px">
+      <li class="tip-item">
+        <div class="tip-n">01</div>
+        <div><strong>Index des tableaux :</strong> ARRAY commence à <strong>1</strong> (<code>arr[1]</code> = premier élément). En JSON, l'opérateur <code>-></code> sur un tableau commence à <strong>0</strong> (<code>->>0</code> = premier élément).</div>
+      </li>
+      <li class="tip-item">
+        <div class="tip-n">02</div>
+        <div><strong>unnest() et jsonb_array_elements() = jointure interne.</strong> Lignes avec tableau vide ou NULL disparaissent. Solution : <code>LEFT JOIN unnest(...) AS x ON true</code>.</div>
+      </li>
+      <li class="tip-item">
+        <div class="tip-n">03</div>
+        <div><strong>->> retourne du TEXT.</strong> Toujours caster pour les comparaisons numériques : <code>(entreesFilm->>'nbSemaines')::int > 3</code>. Idem HSTORE : <code>(infosActeur->'mariages')::int</code>.</div>
+      </li>
+      <li class="tip-item">
+        <div class="tip-n">04</div>
+        <div><strong>Même ensemble = @> ET &lt;@</strong> simultanément. Valable pour ARRAY, HSTORE (avec <code>akeys()</code>) et JSON. <code>@></code> seul signifie seulement "contient au moins".</div>
+      </li>
+      <li class="tip-item">
+        <div class="tip-n">05</div>
+        <div><strong>MAX(COUNT(*))</strong> interdit sous PostgreSQL. Utiliser une expression de table : <code>SELECT MAX(n) FROM (SELECT COUNT(*) AS n FROM ... GROUP BY ...) t</code></div>
+      </li>
+      <li class="tip-item">
+        <div class="tip-n">06</div>
+        <div><strong>EXCEPT</strong> (pas MINUS) pour la différence d'ensembles sous PostgreSQL.</div>
+      </li>
+      <li class="tip-item">
+        <div class="tip-n">07</div>
+        <div><strong>Même objet dans un tableau JSON :</strong> <code>@> '{"achats":[{"date":"14/02","montant":120}]}'</code> exige que ce soit le même achat. Deux <code>@></code> séparés ne garantissent pas que les conditions portent sur le même objet.</div>
+      </li>
+      <li class="tip-item">
+        <div class="tip-n">08</div>
+        <div><strong>Connexion DBeaver :</strong> host <code>162.38.222.151</code>, port <code>5673</code>, base <code>iut</code>, login/mdp réseau IUT. Tester avant vendredi matin.</div>
+      </li>
+    </ul>
+  </div>
+
+  <h2 style="margin-top:28px"><span class="h2b h2b-tip">Récap</span> Le bon outil pour chaque situation</h2>
+  <div class="recap-wrap">
+    <div class="recap-heads">
+      <div class="recap-col-h rc-arr-h">ARRAY</div>
+      <div class="recap-col-h rc-hst-h">HSTORE</div>
+      <div class="recap-col-h rc-jsn-h">JSON / JSONB</div>
+    </div>
+    <div class="recap-rows">
+      <div class="recap-col">
+        <div class="rrow"><span class="rq">Contient 'SF' ?</span><span class="ra ra-arr">@> '{"SF"}'</span></div>
+        <div class="rrow"><span class="rq">Commun avec autre ?</span><span class="ra ra-arr">&&</span></div>
+        <div class="rrow"><span class="rq">Contient tout l'autre ?</span><span class="ra ra-arr">@></span></div>
+        <div class="rrow"><span class="rq">Exactement pareil ?</span><span class="ra ra-arr">@> ET &lt;@</span></div>
+        <div class="rrow"><span class="rq">1 ligne par élément ?</span><span class="ra ra-arr">unnest()</span></div>
+        <div class="rrow"><span class="rq">Garder sans catégorie ?</span><span class="ra ra-arr">LEFT JOIN unnest</span></div>
+      </div>
+      <div class="recap-col">
+        <div class="rrow"><span class="rq">Valeur d'une clé ?</span><span class="ra ra-hst">->'cle' + cast</span></div>
+        <div class="rrow"><span class="rq">Clé existe ?</span><span class="ra ra-hst">? 'cle'</span></div>
+        <div class="rrow"><span class="rq">Toutes ces clés ?</span><span class="ra ra-hst">?& ARRAY[...]</span></div>
+        <div class="rrow"><span class="rq">Clé + valeur ?</span><span class="ra ra-hst">@> '"k"=>"v"'</span></div>
+        <div class="rrow"><span class="rq">Clés communes ?</span><span class="ra ra-hst">akeys() &&</span></div>
+        <div class="rrow"><span class="rq">Mêmes clés exactement ?</span><span class="ra ra-hst">akeys() @> ET &lt;@</span></div>
+      </div>
+      <div class="recap-col">
+        <div class="rrow"><span class="rq">Comparer en WHERE ?</span><span class="ra ra-jsn">->>'cle' = 'val'</span></div>
+        <div class="rrow"><span class="rq">Test rapide (indexé) ?</span><span class="ra ra-jsn">@> '{"k":"v"}'</span></div>
+        <div class="rrow"><span class="rq">Objet imbriqué ?</span><span class="ra ra-jsn">->'obj'->>'cle'</span></div>
+        <div class="rrow"><span class="rq">Nb éléments tableau ?</span><span class="ra ra-jsn">jsonb_array_length</span></div>
+        <div class="rrow"><span class="rq">1 ligne par élément ?</span><span class="ra ra-jsn">jsonb_array_elements</span></div>
+        <div class="rrow"><span class="rq">2 niveaux imbriqués ?</span><span class="ra ra-jsn">...elements × 2</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</main>
+</div>
+
+<script>
+function show(name, el) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.className = 'nav-item');
+  document.getElementById('p-' + name).classList.add('active');
+  el.classList.add('active-' + name);
+  document.querySelector('main').scrollTop = 0;
+}
+function tick() {
+  const d = new Date('2026-03-27T08:00:00') - new Date();
+  const el = document.getElementById('cd');
+  if (d <= 0) { el.textContent = "C'est l'heure !"; return; }
+  const h = Math.floor(d/3600000);
+  const m = Math.floor((d%3600000)/60000);
+  const s = Math.floor((d%60000)/1000);
+  el.textContent = `${h}h ${String(m).padStart(2,'0')}m ${String(s).padStart(2,'0')}s`;
+}
+tick(); setInterval(tick, 1000);
+</script>
+</body>
+</html>
